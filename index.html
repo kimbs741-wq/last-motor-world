@@ -1,0 +1,1881 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>LAST MOTOR WORLD</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #1c221b;
+            font-family: 'Noto Sans KR', sans-serif;
+            touch-action: none;
+        }
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .font-game {
+            font-family: 'Jua', 'Noto Sans KR', sans-serif;
+        }
+        /* 화이트아웃 서바이벌 스타일 둥근 HUD 배지 */
+        .hud-badge {
+            background: rgba(24, 30, 38, 0.82);
+            border: 2px solid rgba(255, 255, 255, 0.18);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(6px);
+        }
+        /* 방독면 경고 비네팅 */
+        #danger-vignette {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            box-shadow: inset 0 0 90px rgba(239, 68, 68, 0.85), inset 0 0 180px rgba(202, 138, 4, 0.55);
+            opacity: 0;
+            transition: opacity 0.25s ease;
+            z-index: 15;
+        }
+        .vignette-pulse {
+            animation: pulseVignette 0.9s infinite alternate;
+        }
+        @keyframes pulseVignette {
+            from { opacity: 0.35; }
+            to { opacity: 0.9; }
+        }
+        /* 플로팅 텍스트 */
+        .floating-text {
+            position: absolute;
+            pointer-events: none;
+            font-family: 'Jua', sans-serif;
+            font-weight: 700;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.85), 0 0 8px rgba(0,0,0,0.5);
+            animation: floatUp 1.15s ease-out forwards;
+            z-index: 25;
+            white-space: nowrap;
+        }
+        @keyframes floatUp {
+            0% { transform: translate(-50%, 0) scale(0.8); opacity: 1; }
+            25% { transform: translate(-50%, -18px) scale(1.15); opacity: 1; }
+            100% { transform: translate(-50%, -58px) scale(0.95); opacity: 0; }
+        }
+        /* 가상 조이스틱 */
+        #joystick-zone {
+            position: absolute;
+            left: 16px;
+            bottom: 16px;
+            width: 132px;
+            height: 132px;
+            z-index: 30;
+            touch-action: none;
+        }
+        #joystick-base {
+            position: absolute;
+            inset: 6px;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.12);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+        }
+        #joystick-knob {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 52px;
+            height: 52px;
+            margin-left: -26px;
+            margin-top: -26px;
+            border-radius: 9999px;
+            background: radial-gradient(circle at 35% 35%, #fef08a, #f59e0b);
+            border: 3px solid #ffffff;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.45);
+            transition: transform 0.05s linear;
+        }
+        /* 상단 토스트 경고 */
+        #toast-box {
+            transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+    
+#extra {position:absolute;right:12px;bottom:44px;z-index:35;display:flex;gap:6px;flex-wrap:wrap;max-width:55%;justify-content:flex-end} #extra button{background:linear-gradient(#435d73,#203346);border:1px solid #a6bac8;color:white;border-radius:9px;padding:10px;font-weight:bold} #brand{position:absolute;top:8px;left:50%;transform:translateX(-50%);color:white;font-weight:900;text-shadow:0 2px 5px black;pointer-events:none} #portrait{display:none;position:absolute;inset:0;z-index:100;background:#142331;color:white;align-items:center;justify-content:center;text-align:center;padding:25px} @media(orientation:portrait){#portrait{display:flex}} @media(max-height:480px){#joystick-zone{width:104px;height:104px;bottom:8px} #extra button{padding:6px;font-size:11px} #brand{display:none}}
+
+#brand{font-size:14px;letter-spacing:2px;color:#f4d68e} #extra{bottom:12px;max-width:62%} #extra button{font-size:12px;padding:8px 12px;background:linear-gradient(#52616b,#26353e);border-color:#9f987b} .hud-badge{border-color:#9eaa9a} #ui-mission{max-width:46vw;white-space:normal} #joystick-knob{background:radial-gradient(circle at 35% 35%,#fff0b1,#c28a38)} @media(max-height:480px){#extra{bottom:9px} #extra button{font-size:10px;padding:7px} #ui-mission{font-size:10px}}
+
+#extra{top:72px;bottom:auto;right:10px;display:flex;flex-direction:column;max-width:90px;gap:4px}#extra button{padding:5px 8px;font-size:10px}#extra #auto,#extra #plant,#extra #model{display:none!important}#actions{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));z-index:36;display:flex;gap:10px;align-items:center}#actions button{width:72px;height:58px;border:2px solid #d5c18b;background:linear-gradient(#6b8590,#263b46);border-radius:15px;color:white;font-weight:900;font-size:14px;box-shadow:0 4px 0 #172a31,0 6px 15px #0006}#actions #work{background:linear-gradient(#c3a153,#8c6129)}#carry-slot{position:absolute;bottom:81px;right:16px;z-index:33;color:white;font-size:11px;pointer-events:none}#carry-slot>div{padding:5px 10px}#build-menu{position:absolute;right:104px;top:78px;bottom:88px;width:min(310px,45vw);background:#192b36f5;border:1px solid #b5a77d;border-radius:12px;color:white;z-index:39;overflow:auto;touch-action:pan-y;padding:10px}#build-menu header{display:flex;justify-content:space-between;align-items:center;color:#f3d98c;margin-bottom:7px}#build-menu button,#placement button{color:white;background:#344f61;border:1px solid #91a2a8;border-radius:7px;padding:6px 9px;font-weight:700}#build-list{display:grid;gap:5px}#build-list button{text-align:left;display:block;width:100%;font-size:12px}#build-list small{display:block;font-size:10px;color:#c9d5da;font-weight:normal}#build-list button:disabled{opacity:.46}#placement{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);width:min(330px,44vw);background:#172b39ed;border:1px solid #c5bd91;border-radius:9px;padding:8px;color:white;text-align:center;z-index:40;font-size:11px}#placement div{display:flex;justify-content:center;gap:5px;margin-top:5px}#confirm-build{background:#33764f!important}#confirm-build:disabled{opacity:.4}#production-info{position:absolute;left:10px;top:92px;max-width:34vw;background:#162b36dd;border:1px solid #8d9f9d;border-radius:8px;padding:8px;color:#fff;font-size:11px;z-index:34} [hidden]{display:none!important} @media(max-height:420px){#actions button{width:58px;height:48px;font-size:12px}#extra{top:57px}#build-menu{top:57px;bottom:68px;right:80px}#carry-slot{bottom:68px}#joystick-zone{width:100px;height:100px}#production-info{top:75px}}
+</style>
+</head>
+<body>
+<div id="game-container">
+    <!-- 3D 캔버스 -->
+    <canvas id="game-canvas"></canvas><div id="brand">LAST MOTOR WORLD · 2315</div><div id="portrait">휴대폰을 가로로 돌려 플레이하세요.</div><div id="extra"><button id="zoom-in">확대 ＋</button><button id="zoom-out">축소 －</button><button id="auto">자동 공급 $100</button><button id="plant" style="display:none">나무 $15</button><button id="model" style="display:none">3D 모델</button><button id="full">전체화면</button></div><input id="glb" type="file" accept=".glb" style="display:none"><div id="load-error" style="position:absolute;inset:35% 10%;color:white;text-align:center;z-index:50;pointer-events:none">3D 엔진 불러오는 중… 인터넷 연결이 필요합니다.</div>
+
+    <!-- 방독면 위험 비네팅 -->
+    <div id="danger-vignette"></div>
+
+    <!-- 플로팅 텍스트 컨테이너 -->
+    <div id="floating-layer" class="absolute inset-0 pointer-events-none overflow-hidden z-20"></div>
+
+    <!-- 상단 좌측 HUD: 재화 및 미션 -->
+    <div class="absolute top-3 left-3 z-30 flex flex-col gap-2 max-w-[60vw]">
+        <div class="flex flex-wrap items-center gap-2">
+            <!-- 현금 -->
+            <div class="hud-badge rounded-full px-3.5 py-1.5 flex items-center gap-2">
+                <span class="text-lg">💵</span>
+                <span id="ui-cash" class="font-game text-amber-300 text-lg tracking-wide">$0</span>
+            </div>
+            <!-- 고철 -->
+            <div class="hud-badge rounded-full px-3.5 py-1.5 flex items-center gap-2">
+                <span class="text-lg">⚙️</span>
+                <span id="ui-scrap" class="font-game text-slate-200 text-lg">0/6</span>
+            </div>
+            <!-- 완성차 -->
+            <div class="hud-badge rounded-full px-3.5 py-1.5 flex items-center gap-2">
+                <span class="text-lg">🚗</span>
+                <span id="ui-cars" class="font-game text-emerald-300 text-lg">0</span>
+            </div>
+        </div>
+        <!-- 1줄 미션 가이드 -->
+        <div class="hud-badge rounded-2xl px-3.5 py-1.5 flex items-center gap-2 w-fit border-amber-400/40">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+            <span id="ui-mission" class="text-xs sm:text-sm font-bold text-amber-100">방독면 창고에서 방독면을 착용하세요!</span>
+        </div>
+    </div>
+
+    <!-- 상단 중앙 알림 토스트 -->
+    <div id="toast-box" class="absolute top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-none opacity-0 -translate-y-2">
+        <div id="toast-msg" class="px-5 py-2 rounded-full font-game text-sm sm:text-base text-white bg-red-600/95 border-2 border-red-300 shadow-xl whitespace-nowrap">
+            방독면을 먼저 착용하세요!
+        </div>
+    </div>
+
+    <!-- 상단 우측 HUD: 방독면 게이지 & 사운드 버튼 -->
+    <div class="absolute top-3 right-3 z-30 flex items-start gap-2">
+        <!-- 방독면 상태 -->
+        <div class="hud-badge rounded-2xl px-3 py-2 flex flex-col gap-1 min-w-[140px] sm:min-w-[175px]">
+            <div class="flex items-center justify-between text-xs font-bold">
+                <span class="flex items-center gap-1.5 text-slate-100">
+                    <span>😷</span>
+                    <span id="ui-mask-status" class="text-rose-300">미착용</span>
+                </span>
+                <span id="ui-mask-pct" class="font-game text-emerald-300">0%</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-600">
+                <div id="ui-mask-bar" class="h-full bg-gradient-to-r from-emerald-400 to-lime-300 transition-all duration-150" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <!-- 음소거 버튼 -->
+        <button id="btn-mute" class="hud-badge rounded-2xl w-11 h-11 flex items-center justify-center text-xl hover:bg-slate-700/80 active:scale-95 transition" title="사운드 켜기/끄기">
+            🔊
+        </button>
+    </div>
+
+    <!-- 하단 좌측 가상 조이스틱 -->
+    <div id="joystick-zone">
+        <div id="joystick-base"></div>
+        <div id="joystick-knob"></div>
+    </div>
+
+<div id="carry-slot"><div id="ui-carry-badge" class="hud-badge hidden">운반 중: <span id="ui-carry-text">없음</span></div></div>
+<div id="actions"><button id="build-open">▦ 건설</button><button id="work">⚙ 작업</button></div>
+<div id="build-menu" hidden><header><b>산업 건설</b><button id="close-build">✕</button></header><div id="build-list"></div></div>
+<div id="placement" hidden><span id="place-info"></span><div><button id="rotate-build">↻ 방향</button><button id="cancel-build">취소</button><button id="confirm-build">설치 ✓</button></div></div>
+<div id="production-info" hidden></div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * 2315: 오토 서바이벌 타이쿤 (단일 파일 Three.js 프로토타입)
+ * ============================================================================
+ * - 화이트아웃 서바이벌 스타일 3.5등신 SD 캐릭터 및 둥근 기계 디자인
+ * - 콘크리트 벽 안쪽(청정 안전 구역) vs 벽 바깥(오염 지대) 색감 대비
+ * - 외부 .glb 모델 교체 용이하도록 모델 생성 함수 분리 (GLTFLoader 주석 포함)
+ */
+
+// ============================================================================
+// 1. Web Audio API 효과음 매니저 (외부 파일 없음)
+// ============================================================================
+class SoundManager {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.lastWarnTime = 0;
+    }
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+    toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+    }
+    playTone(freq, type, duration, vol = 0.12, slideTo = null) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+            gain.gain.setValueAtTime(vol, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration);
+        } catch (e) {}
+    }
+    playPickup() {
+        this.playTone(420, 'triangle', 0.11, 0.14, 720);
+    }
+    playCash() {
+        this.playTone(880, 'sine', 0.1, 0.14, 1320);
+        setTimeout(() => this.playTone(1320, 'sine', 0.16, 0.12, 1760), 70);
+    }
+    playPress() {
+        this.playTone(130, 'sawtooth', 0.16, 0.15, 55);
+    }
+    playBuild() {
+        const notes = [523, 659, 784, 1046];
+        notes.forEach((n, i) => setTimeout(() => this.playTone(n, 'triangle', 0.16, 0.14), i * 80));
+    }
+    playExpand() {
+        this.playTone(90, 'sawtooth', 0.45, 0.18, 45);
+        setTimeout(() => this.playBuild(), 250);
+    }
+    playWarning() {
+        const now = performance.now();
+        if (now - this.lastWarnTime < 1200) return;
+        this.lastWarnTime = now;
+        this.playTone(620, 'square', 0.12, 0.08, 480);
+    }
+    playError() {
+        this.playTone(220, 'sawtooth', 0.18, 0.12, 140);
+    }
+}
+const sfx = new SoundManager();
+
+// ============================================================================
+// 2. 게임 상태 및 밸런스 설정
+// ============================================================================
+const STATE = {
+    cash: 150,
+    carsSoldTotal: 0,
+    hasMask: false,
+    maskTimer: 0,
+    maskMax: 35, // 초
+    wallLevel: 0, // 0: 초기, 1: 1차 확장, 2: 2차 확장
+    speedLevel: 1, // 공정 속도 배수
+
+    // 벽 경계 (확장 시 동적으로 넓어짐)
+    wallHalfX: 8.5,
+    wallMinZ: -8.5,
+    wallMaxZ: 5.5,
+    gateHalfWidth: 2.0,
+
+    // 기계 해금 여부
+    unlocked: {
+        press: false,
+        welder: false,
+        painter: false,
+        assembly: false,
+        worker2: false,
+        upgrade1: false,
+        upgrade2: false
+    }
+};
+
+// ============================================================================
+// 3. Three.js 씬, 카메라, 렌더러, 조명 초기화
+// ============================================================================
+const canvas = document.getElementById('game-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.25;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x5b634b); // 오염된 황사/올리브그린 하늘
+scene.fog = new THREE.FogExp2(0x5b634b, 0.017);
+
+const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.5, 220);
+const cameraOffset = new THREE.Vector3(0, 32, 30); // 45도 쿼터뷰
+
+// 전체 환경광 (약간 탁한 외부 톤)
+const hemiLight = new THREE.HemisphereLight(0xffe8c2, 0x454d38, 0.72);
+scene.add(hemiLight);
+
+// 태양광 (그림자)
+const dirLight = new THREE.DirectionalLight(0xfff1d0, 0.85);
+dirLight.position.set(16, 28, 18);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.width = 2048;
+dirLight.shadow.mapSize.height = 2048;
+dirLight.shadow.camera.near = 5;
+dirLight.shadow.camera.far = 70;
+const d = 24;
+dirLight.shadow.camera.left = -d;
+dirLight.shadow.camera.right = d;
+dirLight.shadow.camera.top = d;
+dirLight.shadow.camera.bottom = -d;
+scene.add(dirLight);
+
+// 공장 내부 따뜻한 주황빛 작업등 (색감 대비 핵심)
+const factoryLight1 = new THREE.PointLight(0xffa742, 1.35, 24);
+factoryLight1.position.set(0, 6.5, -1.5);
+scene.add(factoryLight1);
+
+// ============================================================================
+// 4. 유틸리티: 둥근 도형(r128 호환 캡슐) & 캔버스 라벨
+// ============================================================================
+function createCapsule(radius, length, material) {
+    const group = new THREE.Group();
+    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 12), material);
+    cyl.castShadow = true;
+    cyl.receiveShadow = true;
+    group.add(cyl);
+
+    const top = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 10), material);
+    top.position.y = length / 2;
+    top.castShadow = true;
+    group.add(top);
+
+    const bot = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 10), material);
+    bot.position.y = -length / 2;
+    bot.castShadow = true;
+    group.add(bot);
+    return group;
+}
+
+function createTextSprite(text, bgColor = 'rgba(20,25,32,0.85)', textColor = '#ffffff') {
+    const c = document.createElement('canvas');
+    c.width = 320;
+    c.height = 84;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bgColor;
+    ctx.beginPath();
+    if(ctx.roundRect) ctx.roundRect(8, 8, 304, 68, 22); else ctx.rect(8, 8, 304, 68);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    ctx.fillStyle = textColor;
+    ctx.font = 'bold 30px "Jua", "Noto Sans KR", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 160, 44);
+
+    const tex = new THREE.CanvasTexture(c);
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    const sprite = new THREE.Sprite(mat);
+    sprite.scale.set(3.2, 0.84, 1);
+    return sprite;
+}
+
+// ============================================================================
+// 5. 모듈형 3D 모델 생성 함수 (추후 GLTFLoader로 쉽게 교체 가능)
+// ============================================================================
+
+/**
+ * [방독면 파츠 모델]
+ * 추후 교체 시: loader.load('models/gasmask.glb', (gltf) => { ... })
+ */
+function createGasMaskModel() {
+    const maskGroup = new THREE.Group();
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x262c36, roughness: 0.5 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.15, metalness: 0.4, emissive: 0x0284c7, emissiveIntensity: 0.35 });
+    const filterMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });
+
+    // 둥근 고글 2개
+    [-0.14, 0.14].forEach(x => {
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.08, 12), darkMat);
+        rim.rotation.x = Math.PI / 2;
+        rim.position.set(x, 0.05, 0.32);
+        maskGroup.add(rim);
+
+        const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.09, 12), glassMat);
+        lens.rotation.x = Math.PI / 2;
+        lens.position.set(x, 0.05, 0.33);
+        maskGroup.add(lens);
+    });
+
+    // 주둥이
+    const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.16, 12), darkMat);
+    snout.rotation.x = Math.PI / 2;
+    snout.position.set(0, -0.1, 0.34);
+    maskGroup.add(snout);
+
+    // 양옆 과장된 귀여운 필터 통
+    [-0.22, 0.22].forEach(x => {
+        const filter = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.16, 12), filterMat);
+        filter.rotation.z = Math.PI / 2;
+        filter.position.set(x, -0.12, 0.3);
+        maskGroup.add(filter);
+    });
+
+    return maskGroup;
+}
+
+/**
+ * [주인공 SD 캐릭터 모델] (3.5등신, 노란 안전모, 주황/네이비 작업복)
+ * 추후 교체 시: GLTFLoader로 player.glb 로드 후 userData.maskAnchor에 방독면 부착
+ */
+function createPlayerModel() {
+    const root = new THREE.Group();
+    const bodyGroup = new THREE.Group();
+    root.add(bodyGroup);
+
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xffd5b5, roughness: 0.6 });
+    const suitMat = new THREE.MeshStandardMaterial({ color: 0x2b4c7e, roughness: 0.7 });
+    const vestMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.55 });
+    const hatMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 });
+    const bootMat = new THREE.MeshStandardMaterial({ color: 0x3b2f2f, roughness: 0.8 });
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x111827 });
+
+    // 다리
+    const leftLeg = createCapsule(0.14, 0.24, suitMat);
+    leftLeg.position.set(-0.16, 0.28, 0);
+    const rightLeg = createCapsule(0.14, 0.24, suitMat);
+    rightLeg.position.set(0.16, 0.28, 0);
+    bodyGroup.add(leftLeg, rightLeg);
+
+    // 투박한 작업화
+    [-0.16, 0.16].forEach(x => {
+        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.34), bootMat);
+        boot.position.set(x, 0.08, 0.05);
+        boot.castShadow = true;
+        bodyGroup.add(boot);
+    });
+
+    // 둥근 몸통 + 작업 조끼
+    const torso = createCapsule(0.32, 0.38, suitMat);
+    torso.position.y = 0.78;
+    bodyGroup.add(torso);
+
+    const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.34, 0.42, 12), vestMat);
+    vest.position.y = 0.78;
+    vest.castShadow = true;
+    bodyGroup.add(vest);
+
+    // 팔
+    const leftArm = createCapsule(0.11, 0.28, suitMat);
+    leftArm.position.set(-0.42, 0.78, 0);
+    const rightArm = createCapsule(0.11, 0.28, suitMat);
+    rightArm.position.set(0.42, 0.78, 0);
+    bodyGroup.add(leftArm, rightArm);
+
+    // 큰 SD 머리
+    const headGroup = new THREE.Group();
+    headGroup.position.y = 1.42;
+    bodyGroup.add(headGroup);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 14), skinMat);
+    head.castShadow = true;
+    headGroup.add(head);
+
+    // 눈
+    [-0.13, 0.13].forEach(x => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), eyeMat);
+        eye.position.set(x, 0.04, 0.34);
+        headGroup.add(eye);
+    });
+
+    // 노란 안전모
+    const hatDome = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), hatMat);
+    hatDome.position.y = 0.06;
+    hatDome.castShadow = true;
+    headGroup.add(hatDome);
+
+    const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.06, 16), hatMat);
+    hatBrim.position.set(0, 0.1, 0.06);
+    headGroup.add(hatBrim);
+
+    // 방독면 파츠 (초기 비표시)
+    const gasMask = createGasMaskModel();
+    gasMask.visible = false;
+    headGroup.add(gasMask);
+
+    // 등에 쌓이는 아이템 앵커
+    const carryAnchor = new THREE.Group();
+    carryAnchor.position.set(0, 0.95, -0.42);
+    bodyGroup.add(carryAnchor);
+
+    root.userData = { bodyGroup, leftLeg, rightLeg, leftArm, rightArm, gasMask, carryAnchor };
+    return root;
+}
+
+/**
+ * [고용 직원 SD 캐릭터 모델] (파란 작업복 + 흰 캡모자)
+ * 추후 교체 시: GLTFLoader로 worker.glb 로드
+ */
+function createWorkerModel(shirtColor = 0x0ea5e9) {
+    const root = new THREE.Group();
+    const bodyGroup = new THREE.Group();
+    root.add(bodyGroup);
+
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xffd5b5, roughness: 0.6 });
+    const suitMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.65 });
+    const capMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x111827 });
+
+    const leftLeg = createCapsule(0.13, 0.22, suitMat);
+    leftLeg.position.set(-0.15, 0.26, 0);
+    const rightLeg = createCapsule(0.13, 0.22, suitMat);
+    rightLeg.position.set(0.15, 0.26, 0);
+    bodyGroup.add(leftLeg, rightLeg);
+
+    const torso = createCapsule(0.3, 0.35, suitMat);
+    torso.position.y = 0.72;
+    bodyGroup.add(torso);
+
+    const leftArm = createCapsule(0.1, 0.26, suitMat);
+    leftArm.position.set(-0.38, 0.74, 0);
+    const rightArm = createCapsule(0.1, 0.26, suitMat);
+    rightArm.position.set(0.38, 0.74, 0);
+    bodyGroup.add(leftArm, rightArm);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.35, 14, 12), skinMat);
+    head.position.y = 1.32;
+    head.castShadow = true;
+    bodyGroup.add(head);
+
+    [-0.12, 0.12].forEach(x => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), eyeMat);
+        eye.position.set(x, 1.36, 0.31);
+        bodyGroup.add(eye);
+    });
+
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.37, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), capMat);
+    cap.position.y = 1.38;
+    bodyGroup.add(cap);
+
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.28), capMat);
+    visor.position.set(0, 1.4, 0.28);
+    bodyGroup.add(visor);
+
+    const carryAnchor = new THREE.Group();
+    carryAnchor.position.set(0, 0.9, -0.38);
+    bodyGroup.add(carryAnchor);
+
+    root.userData = { bodyGroup, leftLeg, rightLeg, leftArm, rightArm, carryAnchor };
+    return root;
+}
+
+/**
+ * [고철 딜러 차량 모델] (둥근 생존형 개조 픽업트럭)
+ * 추후 교체 시: GLTFLoader로 dealer_truck.glb 로드
+ */
+function createDealerTruckModel() {
+    const group = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.65 });
+    const cabinMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.55 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.3 });
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.9 });
+    const bumperMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.5, roughness: 0.4 });
+
+    // 차체
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.85, 1.75), bodyMat);
+    chassis.position.y = 0.78;
+    chassis.castShadow = true;
+    group.add(chassis);
+
+    // 운전석
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 1.6), cabinMat);
+    cabin.position.set(0.6, 1.55, 0);
+    cabin.castShadow = true;
+    group.add(cabin);
+
+    const windshield = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.55, 1.35), glassMat);
+    windshield.position.set(1.3, 1.58, 0);
+    group.add(windshield);
+
+    // 앞 범퍼 가드
+    const bumper = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.5, 1.85), bumperMat);
+    bumper.position.set(1.78, 0.65, 0);
+    group.add(bumper);
+
+    // 바퀴 4개
+    const wheelGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.35, 14);
+    [[-1.05, 0.45, 0.9], [1.05, 0.45, 0.9], [-1.05, 0.45, -0.9], [1.05, 0.45, -0.9]].forEach(pos => {
+        const w = new THREE.Mesh(wheelGeo, wheelMat);
+        w.rotation.x = Math.PI / 2;
+        w.position.set(...pos);
+        w.castShadow = true;
+        group.add(w);
+    });
+
+    // 짐칸 고철 장식
+    const scrapDecor = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 0), bumperMat);
+    scrapDecor.position.set(-0.9, 1.35, 0);
+    group.add(scrapDecor);
+
+    const label = createTextSprite('고철 딜러 ($)', 'rgba(180,83,9,0.92)', '#fef08a');
+    label.position.set(0, 2.9, 0);
+    group.add(label);
+
+    return group;
+}
+
+/**
+ * [옆동네 수송 트럭 모델] (완성차 자동 매입)
+ */
+function createTransportTruckModel() {
+    const group = new THREE.Group();
+    const cabMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.45 });
+    const bedMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 });
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111827 });
+
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.5, 2.1), bedMat);
+    bed.position.set(-0.6, 0.7, 0);
+    bed.castShadow = true;
+    group.add(bed);
+
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 2.0), cabMat);
+    cab.position.set(2.1, 1.25, 0);
+    cab.castShadow = true;
+    group.add(cab);
+
+    const wheelGeo = new THREE.CylinderGeometry(0.48, 0.48, 0.38, 14);
+    [[-1.9, 0.48, 1.05], [0.4, 0.48, 1.05], [2.1, 0.48, 1.05],
+     [-1.9, 0.48, -1.05], [0.4, 0.48, -1.05], [2.1, 0.48, -1.05]].forEach(p => {
+        const w = new THREE.Mesh(wheelGeo, wheelMat);
+        w.rotation.x = Math.PI / 2;
+        w.position.set(...p);
+        group.add(w);
+    });
+
+    const label = createTextSprite('완성차 수송 트럭', 'rgba(16,185,129,0.92)', '#ffffff');
+    label.position.set(0, 3.1, 0);
+    group.add(label);
+
+    return group;
+}
+
+/**
+ * [미니 공정 기계 모델] (press | welder | painter | assembly)
+ * 추후 교체 시: GLTFLoader로 각 기계 .glb 로드
+ */
+function createMachineModel(type) {
+    const group = new THREE.Group();
+    const baseMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.45, 2.0), baseMat);
+    base.position.y = 0.225;
+    base.castShadow = true;
+    base.receiveShadow = true;
+    group.add(base);
+
+    let animPart = null;
+
+    if (type === 'press') {
+        const yellowMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.4 });
+        const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.1, 0.4), yellowMat);
+        pillarL.position.set(-0.9, 1.25, 0);
+        const pillarR = pillarL.clone();
+        pillarR.position.x = 0.9;
+        const top = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 1.2), yellowMat);
+        top.position.set(0, 2.2, 0);
+        group.add(pillarL, pillarR, top);
+
+        animPart = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.45, 0.9), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.6 }));
+        animPart.position.set(0, 1.45, 0);
+        group.add(animPart);
+    } else if (type === 'welder') {
+        const blueMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.4 });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.2, 1.2), blueMat);
+        body.position.set(-0.4, 1.0, 0);
+        body.castShadow = true;
+        group.add(body);
+
+        animPart = new THREE.Group();
+        animPart.position.set(0.2, 1.5, 0);
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.1, 10), new THREE.MeshStandardMaterial({ color: 0xf97316 }));
+        arm.rotation.z = -Math.PI / 3;
+        arm.position.set(0.4, -0.1, 0);
+        animPart.add(arm);
+        group.add(animPart);
+    } else if (type === 'painter') {
+        const redMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 });
+        const booth = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.9, 1.7), redMat);
+        booth.position.y = 1.35;
+        booth.castShadow = true;
+        group.add(booth);
+
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 1.76), new THREE.MeshStandardMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.65 }));
+        glass.position.y = 1.4;
+        group.add(glass);
+        animPart = booth;
+    } else if (type === 'assembly') {
+        const tealMat = new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.45 });
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.25, 2.2), tealMat);
+        deck.position.y = 0.55;
+        group.add(deck);
+        animPart = deck;
+    }
+
+    group.userData.animPart = animPart;
+    return group;
+}
+
+/**
+ * [귀여운 완성 미니 자동차 모델]
+ */
+function createMiniCarModel(color = 0xef4444) {
+    const car = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.2 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.2 });
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+
+    const lower = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.45, 0.9), bodyMat);
+    lower.position.y = 0.38;
+    lower.castShadow = true;
+    car.add(lower);
+
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.38, 0.78), glassMat);
+    upper.position.set(-0.05, 0.76, 0);
+    car.add(upper);
+
+    const wGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.16, 10);
+    [[-0.42, 0.2, 0.46], [0.42, 0.2, 0.46], [-0.42, 0.2, -0.46], [0.42, 0.2, -0.46]].forEach(p => {
+        const w = new THREE.Mesh(wGeo, wheelMat);
+        w.rotation.x = Math.PI / 2;
+        w.position.set(...p);
+        car.add(w);
+    });
+    return car;
+}
+
+/**
+ * [운반 아이템 소형 메시] (scrap | panel | welded | painted)
+ */
+function createItemMesh(type) {
+    if (type === 'scrap') {
+        return new THREE.Mesh(
+            new THREE.DodecahedronGeometry(0.26, 0),
+            new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.85, metalness: 0.3 })
+        );
+    }
+    if (type === 'panel') {
+        return new THREE.Mesh(
+            new THREE.BoxGeometry(0.55, 0.12, 0.42),
+            new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4, metalness: 0.4 })
+        );
+    }
+    if (type === 'welded') {
+        return new THREE.Mesh(
+            new THREE.BoxGeometry(0.58, 0.28, 0.44),
+            new THREE.MeshStandardMaterial({ color: 0x60a5fa, roughness: 0.35, metalness: 0.5 })
+        );
+    }
+    if (type === 'painted') {
+        return new THREE.Mesh(
+            new THREE.BoxGeometry(0.62, 0.32, 0.46),
+            new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.25, metalness: 0.3 })
+        );
+    }
+    return new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3));
+}
+
+// ============================================================================
+// 6. 월드 환경: 바닥, 콘크리트 벽, 게이트, 방독면 창고, 오염 먼지
+// ============================================================================
+// 외부 오염 지대 바닥
+const wastelandFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(140, 140),
+    new THREE.MeshStandardMaterial({ color: 0x565c43, roughness: 0.95 })
+);
+wastelandFloor.rotation.x = -Math.PI / 2;
+wastelandFloor.receiveShadow = true;
+scene.add(wastelandFloor);
+
+// 벽 바깥 도로 (딜러 차량 통행로)
+const roadMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(120, 4.2),
+    new THREE.MeshStandardMaterial({ color: 0x3b3f36, roughness: 0.9 })
+);
+roadMesh.rotation.x = -Math.PI / 2;
+roadMesh.position.set(0, 0.02, 13.5);
+roadMesh.receiveShadow = true;
+scene.add(roadMesh);
+
+// 공장 내부 청정 콘크리트 바닥 (확장 시 크기 갱신)
+const factoryFloorMat = new THREE.MeshStandardMaterial({ color: 0xd6d3cd, roughness: 0.8 });
+const factoryFloor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), factoryFloorMat);
+factoryFloor.rotation.x = -Math.PI / 2;
+factoryFloor.position.y = 0.03;
+factoryFloor.receiveShadow = true;
+scene.add(factoryFloor);
+
+// 콘크리트 벽 그룹 & 여닫히는 철제 게이트
+const wallGroup = new THREE.Group();
+scene.add(wallGroup);
+let gateDoorLeft = null;
+let gateDoorRight = null;
+let gateOpenAmount = 0;
+
+function rebuildWalls() {
+    while (wallGroup.children.length > 0) wallGroup.remove(wallGroup.children[0]);
+
+    const hx = STATE.wallHalfX;
+    const minZ = STATE.wallMinZ;
+    const maxZ = STATE.wallMaxZ;
+    const width = hx * 2;
+    const depth = maxZ - minZ;
+    const centerZ = (minZ + maxZ) / 2;
+
+    // 내부 바닥 크기 업데이트
+    factoryFloor.scale.set(width, depth, 1);
+    factoryFloor.position.set(0, 0.03, centerZ);
+
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x8b929a, roughness: 0.85 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 });
+    const h = 2.6;
+    const t = 0.65;
+
+    // 북쪽 벽
+    const north = new THREE.Mesh(new THREE.BoxGeometry(width + t, h, t), wallMat);
+    north.position.set(0, h / 2, minZ);
+    north.castShadow = true;
+    north.receiveShadow = true;
+    wallGroup.add(north);
+
+    // 서쪽 & 동쪽 벽
+    [-hx, hx].forEach(x => {
+        const side = new THREE.Mesh(new THREE.BoxGeometry(t, h, depth + t), wallMat);
+        side.position.set(x, h / 2, centerZ);
+        side.castShadow = true;
+        side.receiveShadow = true;
+        wallGroup.add(side);
+    });
+
+    // 남쪽 벽 (게이트 좌우 분리)
+    const gw = STATE.gateHalfWidth;
+    const segLen = hx - gw;
+    [-1, 1].forEach(dir => {
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(segLen, h, t), wallMat);
+        seg.position.set(dir * (gw + segLen / 2), h / 2, maxZ);
+        seg.castShadow = true;
+        seg.receiveShadow = true;
+        wallGroup.add(seg);
+    });
+
+    // 게이트 상단 아치
+    const arch = new THREE.Mesh(new THREE.BoxGeometry(gw * 2 + 0.8, 0.55, t + 0.2), trimMat);
+    arch.position.set(0, h + 0.15, maxZ);
+    wallGroup.add(arch);
+
+    // 철제 게이트 문짝 2개
+    const doorMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 });
+    gateDoorLeft = new THREE.Mesh(new THREE.BoxGeometry(gw - 0.05, h - 0.2, 0.25), doorMat);
+    gateDoorLeft.position.set(-gw / 2, (h - 0.2) / 2, maxZ);
+    gateDoorRight = new THREE.Mesh(new THREE.BoxGeometry(gw - 0.05, h - 0.2, 0.25), doorMat);
+    gateDoorRight.position.set(gw / 2, (h - 0.2) / 2, maxZ);
+    wallGroup.add(gateDoorLeft, gateDoorRight);
+}
+rebuildWalls();
+
+// 방독면 창고 (벽 안쪽 좌측)
+const maskDepot = new THREE.Group();
+maskDepot.position.set(-5.8, 0, 2.8);
+scene.add(maskDepot);
+const depotBox = new THREE.Mesh(
+    new THREE.BoxGeometry(2.2, 1.7, 1.8),
+    new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.5 })
+);
+depotBox.position.y = 0.85;
+depotBox.castShadow = true;
+maskDepot.add(depotBox);
+const depotLabel = createTextSprite('😷 방독면 창고', 'rgba(15,118,110,0.92)', '#fef08a');
+depotLabel.position.set(0, 2.5, 0);
+maskDepot.add(depotLabel);
+
+// 떠다니는 오염 먼지/스모그 파티클
+const dustCount = 120;
+const dustGeo = new THREE.BufferGeometry();
+const dustPos = new Float32Array(dustCount * 3);
+for (let i = 0; i < dustCount; i++) {
+    dustPos[i * 3] = (Math.random() - 0.5) * 60;
+    dustPos[i * 3 + 1] = 0.6 + Math.random() * 6;
+    dustPos[i * 3 + 2] = 6 + Math.random() * 24;
+}
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+const dustParticles = new THREE.Points(
+    dustGeo,
+    new THREE.PointsMaterial({ color: 0xc2c78b, size: 0.28, transparent: true, opacity: 0.55 })
+);
+scene.add(dustParticles);
+
+// 간단한 파티클 시스템 (용접 불꽃, 도장 연기, 건설 반짝임)
+const fxParticles = [];
+function spawnBurst(pos, color, count = 8, speed = 2.5) {
+    const mat = new THREE.MeshBasicMaterial({ color });
+    const geo = new THREE.SphereGeometry(0.11, 6, 6);
+    for (let i = 0; i < count; i++) {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.copy(pos);
+        scene.add(m);
+        fxParticles.push({
+            mesh: m,
+            vel: new THREE.Vector3((Math.random() - 0.5) * speed, 1.5 + Math.random() * speed, (Math.random() - 0.5) * speed),
+            life: 0.45 + Math.random() * 0.3
+        });
+    }
+}
+
+// ============================================================================
+// 7. 주인공, 직원, 딜러 차량, 수송 트럭
+// ============================================================================
+const player = {
+    mesh: createPlayerModel(),
+    pos: new THREE.Vector3(0, 0, 1.5),
+    rotY: 0,
+    speed: 7.4,
+    carryType: null, // 'scrap' | 'panel' | 'welded' | 'painted'
+    carryCount: 0,
+    maxCarry: 6,
+    walkPhase: 0
+};
+player.mesh.position.copy(player.pos);
+scene.add(player.mesh);
+
+function updateCarryVisuals(entity) {
+    const anchor = entity.mesh.userData.carryAnchor;
+    while (anchor.children.length > 0) anchor.remove(anchor.children[0]);
+    for (let i = 0; i < entity.carryCount; i++) {
+        const item = createItemMesh(entity.carryType);
+        item.position.y = i * 0.3;
+        anchor.add(item);
+    }
+}
+
+// 고철 딜러 차량 (벽 바깥 도로 왕복)
+const dealer = {
+    mesh: createDealerTruckModel(),
+    x: -24,
+    z: 13.5,
+    dir: 1,
+    speed: 6.0,
+    paused: false
+};
+dealer.mesh.position.set(dealer.x, 0, dealer.z);
+scene.add(dealer.mesh);
+
+// 옆동네 수송 트럭 (출고 구역 근처 정차)
+const transportTruck = {
+    mesh: createTransportTruckModel(),
+    x: 28,
+    z: 10.2,
+    state: 'away', // 'away' | 'arriving' | 'loading' | 'leaving'
+    timer: 3
+};
+transportTruck.mesh.position.set(transportTruck.x, 0, transportTruck.z);
+transportTruck.mesh.rotation.y = Math.PI;
+scene.add(transportTruck.mesh);
+
+// ============================================================================
+// 8. 고철 더미 (오염 지대 리스폰)
+// ============================================================================
+const scrapPiles = [];
+const scrapLocations = [
+    [-7, 9.2], [-3, 10.5], [3.5, 9.8], [7.5, 10.2],
+    [-10, 16.5], [-4, 17.5], [2, 16.8], [8, 17.2],
+    [-12, 11.0], [12, 11.2]
+];
+
+function createScrapPile(x, z) {
+    const group = new THREE.Group();
+    group.position.set(x, 0, z);
+    const mat1 = new THREE.MeshStandardMaterial({ color: 0x7c5338, roughness: 0.9 });
+    const mat2 = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.85, metalness: 0.35 });
+    for (let i = 0; i < 3; i++) {
+        const piece = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45 + Math.random() * 0.25, 0), i % 2 === 0 ? mat1 : mat2);
+        piece.position.set((Math.random() - 0.5) * 0.7, 0.3, (Math.random() - 0.5) * 0.7);
+        piece.castShadow = true;
+        group.add(piece);
+    }
+    scene.add(group);
+    return { mesh: group, x, z, active: true, respawnTimer: 0 };
+}
+scrapLocations.forEach(([x, z]) => scrapPiles.push(createScrapPile(x, z)));
+
+// ============================================================================
+// 9. 공정 기계, 출고 구역, 건설/확장 패드
+// ============================================================================
+const machines = {
+    press: {
+        id: 'press', name: '미니 프레스기', cost: 30,
+        pos: new THREE.Vector3(-5.2, 0, -4.5),
+        inputType: 'scrap', outputType: 'panel',
+        inCount: 0, outCount: 0, processTime: 2.0, progress: 0,
+        mesh: null, outVisuals: new THREE.Group()
+    },
+    welder: {
+        id: 'welder', name: '차체 용접 작업대', cost: 60,
+        pos: new THREE.Vector3(-1.4, 0, -4.5),
+        inputType: 'panel', outputType: 'welded',
+        inCount: 0, outCount: 0, processTime: 2.2, progress: 0,
+        mesh: null, outVisuals: new THREE.Group()
+    },
+    painter: {
+        id: 'painter', name: '미니 도장 부스', cost: 100,
+        pos: new THREE.Vector3(2.4, 0, -4.5),
+        inputType: 'welded', outputType: 'painted',
+        inCount: 0, outCount: 0, processTime: 2.2, progress: 0,
+        mesh: null, outVisuals: new THREE.Group()
+    },
+    assembly: {
+        id: 'assembly', name: '의장 조립 작업대', cost: 150,
+        pos: new THREE.Vector3(5.8, 0, -4.5),
+        inputType: 'painted', outputType: 'car',
+        inCount: 0, outCount: 0, processTime: 2.0, progress: 0,
+        mesh: null, outVisuals: new THREE.Group()
+    }
+};
+
+// 출고 구역 (완성차 주차)
+const deliveryZone = {
+    pos: new THREE.Vector3(5.8, 0, 1.5),
+    cars: [],
+    visuals: new THREE.Group()
+};
+deliveryZone.visuals.position.copy(deliveryZone.pos);
+scene.add(deliveryZone.visuals);
+
+const deliveryPadMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.6, 3.2),
+    new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.25 })
+);
+deliveryPadMesh.rotation.x = -Math.PI / 2;
+deliveryPadMesh.position.set(deliveryZone.pos.x, 0.05, deliveryZone.pos.z);
+scene.add(deliveryPadMesh);
+
+// 상호작용 건설/업그레이드 패드 목록
+const pads = [];
+function createActionPad({ id, pos, label, cost, color = 0x38bdf8, visible = true, onTrigger }) {
+    const group = new THREE.Group();
+    group.position.copy(pos);
+    group.visible = visible;
+
+    const ring = new THREE.Mesh(
+        new THREE.RingGeometry(1.05, 1.32, 28),
+        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.06;
+    group.add(ring);
+
+    const fill = new THREE.Mesh(
+        new THREE.CircleGeometry(1.05, 28),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22 })
+    );
+    fill.rotation.x = -Math.PI / 2;
+    fill.position.y = 0.05;
+    fill.scale.set(0.01, 0.01, 1);
+    group.add(fill);
+
+    const sprite = createTextSprite(`${label} ($${cost})`, 'rgba(15,23,42,0.9)', '#fde047');
+    sprite.position.set(0, 1.5, 0);
+    group.add(sprite);
+
+    scene.add(group);
+    const pad = { id, pos, label, cost, group, fill, sprite, progress: 0, done: false, onTrigger };
+    pads.push(pad);
+    return pad;
+}
+
+// 초기 설비 위치는 건설 메뉴에서 선택
+/* Object.values(machines).forEach(m => {
+    createActionPad({
+        id: 'build_' + m.id,
+        pos: m.pos,
+        label: m.name,
+        cost: m.cost,
+        color: 0xfacc15,
+        onTrigger: () => buildMachine(m)
+    });
+});
+
+*/
+// 벽 확장 패드 (초기 숨김, 조립 구역 건설 후 표시)
+const expandPad1 = createActionPad({
+    id: 'expand_1',
+    pos: new THREE.Vector3(0, 0, -6.8),
+    label: '🧱 벽 확장 Lv.1',
+    cost: 250,
+    color: 0x34d399,
+    visible: false,
+    onTrigger: () => expandWall(1)
+});
+
+const expandPad2 = createActionPad({
+    id: 'expand_2',
+    pos: new THREE.Vector3(0, 0, -10.5),
+    label: '🏰 벽 확장 Lv.2',
+    cost: 500,
+    color: 0xa78bfa,
+    visible: false,
+    onTrigger: () => expandWall(2)
+});
+
+const worker2Pad = createActionPad({
+    id: 'worker_2',
+    pos: new THREE.Vector3(-5.5, 0, -9.5),
+    label: '👷 직원 2호 고용',
+    cost: 200,
+    color: 0x38bdf8,
+    visible: false,
+    onTrigger: () => {
+        STATE.unlocked.worker2 = true;
+        spawnWorker(new THREE.Vector3(-5.5, 0, -8.5), 0x8b5cf6);
+        showToast('직원 2호가 합류했습니다!', 'bg-sky-600/95 border-sky-300');
+    }
+});
+
+const speedPad = createActionPad({
+    id: 'speed_up',
+    pos: new THREE.Vector3(5.5, 0, -9.5),
+    label: '⚡ 공정 속도 2배',
+    cost: 180,
+    color: 0xf97316,
+    visible: false,
+    onTrigger: () => {
+        STATE.unlocked.upgrade1 = true;
+        STATE.speedLevel = 2.0;
+        showToast('모든 기계 공정 속도가 2배 빨라졌습니다!', 'bg-amber-600/95 border-amber-300');
+    }
+});
+
+function buildMachine(m) {
+    STATE.unlocked[m.id] = true;
+    m.mesh = createMachineModel(m.id);
+    m.mesh.position.copy(m.pos);
+    scene.add(m.mesh);
+
+    m.outVisuals.position.set(m.pos.x, 0.5, m.pos.z + (m.tier===2?2.7:1.55));
+    scene.add(m.outVisuals);
+
+    const lbl = createTextSprite(m.name, 'rgba(30,41,59,0.88)', '#ffffff');
+    lbl.position.set(0, 2.9, 0);
+    m.mesh.add(lbl);
+
+    spawnBurst(new THREE.Vector3(m.pos.x, 1.2, m.pos.z), 0xfacc15, 14, 4);
+    sfx.playBuild();
+
+    if (m.id === 'assembly') {
+        spawnWorker(m.pos.clone().add(new THREE.Vector3(0,0,2)), 0x0ea5e9);
+        expandPad1.group.visible = true;
+        showToast('직원 1호 고용 완료! 자동 조립이 시작됩니다.', 'bg-emerald-600/95 border-emerald-300');
+    }
+}
+
+function expandWall(level) {
+    STATE.wallLevel = level;
+    if (level === 1) {
+        STATE.wallHalfX = 11.5;
+        STATE.wallMinZ = -12.5;
+        rebuildWalls();
+        worker2Pad.group.visible = true;
+        speedPad.group.visible = true;
+        expandPad2.group.visible = true;
+        showToast('1차 벽 확장 완료! 새로운 부지가 정화되었습니다.', 'bg-emerald-600/95 border-emerald-300');
+    } else if (level === 2) {
+        STATE.wallHalfX = 14.5;
+        STATE.wallMinZ = -15.5;
+        rebuildWalls();
+        showToast('🎉 자동차 제국 완성! 최종 벽 확장 성공!', 'bg-purple-600/95 border-purple-300');
+    }
+    sfx.playExpand();
+    spawnBurst(new THREE.Vector3(0, 2, STATE.wallMinZ + 2), 0x34d399, 24, 6);
+}
+
+// ============================================================================
+// 10. 고용 직원 AI (자동 운반 & 조립)
+// ============================================================================
+const workers = [];
+function spawnWorker(pos, color) {
+    const w = {
+        mesh: createWorkerModel(color),
+        pos: pos.clone(),
+        speed: 5.2,
+        carryType: null,
+        carryCount: 0,
+        targetPos: null,
+        task: null,
+        walkPhase: 0
+    };
+    w.mesh.position.copy(w.pos);
+    scene.add(w.mesh);
+    workers.push(w);
+}
+
+function updateWorkers(dt) {
+    workers.forEach((w, idx) => {
+        // 할 일 찾기
+        if (!w.task) {
+            // 우선순위: 도장완료->조립, 용접->도장, 패널->용접
+            if (STATE.unlocked.assembly && STATE.unlocked.painter && machines.painter.outCount > 0) {
+                w.task = { from: machines.painter, to: machines.assembly, item: 'painted', phase: 'pickup' };
+            } else if (STATE.unlocked.painter && STATE.unlocked.welder && machines.welder.outCount > 0) {
+                w.task = { from: machines.welder, to: machines.painter, item: 'welded', phase: 'pickup' };
+            } else if (STATE.unlocked.welder && STATE.unlocked.press && machines.press.outCount > 0) {
+                w.task = { from: machines.press, to: machines.welder, item: 'panel', phase: 'pickup' };
+            }
+        }
+
+        if (w.task) {
+            const dest = w.task.phase === 'pickup'
+                ? new THREE.Vector3(w.task.from.pos.x, 0, w.task.from.pos.z + (m.tier===2?2.7:1.6))
+                : new THREE.Vector3(w.task.to.pos.x, 0, w.task.to.pos.z + (w.task.to.tier===2?2.7:1.6));
+
+            const diff = dest.clone().sub(w.pos);
+            diff.y = 0;
+            const dist = diff.length();
+
+            if (dist > 0.35) {
+                diff.normalize();
+                w.pos.addScaledVector(diff, w.speed * dt);
+                w.mesh.position.copy(w.pos);
+                w.mesh.rotation.y = Math.atan2(diff.x, diff.z);
+                animateSDWalk(w, dt, true);
+            } else {
+                animateSDWalk(w, dt, false);
+                if (w.task.phase === 'pickup') {
+                    if (w.task.from.outCount > 0) {
+                        w.task.from.outCount--;
+                        refreshMachineOutput(w.task.from);
+                        w.carryType = w.task.item;
+                        w.carryCount = 1;
+                        updateCarryVisuals(w);
+                        w.task.phase = 'deliver';
+                    } else {
+                        w.task = null;
+                    }
+                } else {
+                    w.task.to.inCount++;
+                    w.carryType = null;
+                    w.carryCount = 0;
+                    updateCarryVisuals(w);
+                    w.task = null;
+                }
+            }
+        } else {
+            animateSDWalk(w, dt, false);
+        }
+    });
+}
+
+// ============================================================================
+// 11. 입력 처리: 가상 조이스틱 + WASD/방향키
+// ============================================================================
+const input = { x: 0, z: 0 };
+const keys = {};
+
+window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    sfx.init();
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+const joyZone = document.getElementById('joystick-zone');
+const joyKnob = document.getElementById('joystick-knob');
+let joyActive = false;
+let joyCenter = { x: 0, y: 0 };
+const joyMaxDist = 42;
+
+function handleJoyStart(clientX, clientY) {
+    sfx.init();
+    joyActive = true;
+    const rect = joyZone.getBoundingClientRect();
+    joyCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    handleJoyMove(clientX, clientY);
+}
+function handleJoyMove(clientX, clientY) {
+    if (!joyActive) return;
+    let dx = clientX - joyCenter.x;
+    let dy = clientY - joyCenter.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > joyMaxDist) {
+        dx = (dx / dist) * joyMaxDist;
+        dy = (dy / dist) * joyMaxDist;
+    }
+    joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+    input.x = dx / joyMaxDist;
+    input.z = dy / joyMaxDist;
+}
+function handleJoyEnd() {
+    joyActive = false;
+    joyKnob.style.transform = `translate(0px, 0px)`;
+    input.x = 0;
+    input.z = 0;
+}
+
+joyZone.addEventListener('touchstart', e => { e.preventDefault(); handleJoyStart(e.touches[0].clientX, e.touches[0].clientY); }, { passive: false });
+joyZone.addEventListener('touchmove', e => { e.preventDefault(); handleJoyMove(e.touches[0].clientX, e.touches[0].clientY); }, { passive: false });
+joyZone.addEventListener('touchend', e => { e.preventDefault(); handleJoyEnd(); });
+joyZone.addEventListener('mousedown', e => handleJoyStart(e.clientX, e.clientY));
+window.addEventListener('mousemove', e => { if (joyActive) handleJoyMove(e.clientX, e.clientY); });
+window.addEventListener('mouseup', () => { if (joyActive) handleJoyEnd(); });
+
+document.getElementById('btn-mute').addEventListener('click', e => {
+    const muted = sfx.toggleMute();
+    e.currentTarget.textContent = muted ? '🔇' : '🔊';
+});
+
+// ============================================================================
+// 12. UI 헬퍼: 플로팅 텍스트, 토스트, HUD 갱신
+// ============================================================================
+const floatingLayer = document.getElementById('floating-layer');
+function spawnFloatingText(worldPos, text, color = '#fde047') {
+    const v = worldPos.clone();
+    v.y += 2.2;
+    v.project(camera);
+    const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+    const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+
+    const el = document.createElement('div');
+    el.className = 'floating-text text-lg sm:text-xl';
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    el.style.color = color;
+    el.textContent = text;
+    floatingLayer.appendChild(el);
+    setTimeout(() => el.remove(), 1150);
+}
+
+let toastTimer = null;
+function showToast(msg, colorClass = 'bg-red-600/95 border-red-300') {
+    const box = document.getElementById('toast-box');
+    const txt = document.getElementById('toast-msg');
+    txt.textContent = msg;
+    txt.className = `px-5 py-2 rounded-full font-game text-sm sm:text-base text-white border-2 shadow-xl whitespace-nowrap ${colorClass}`;
+    box.style.opacity = '1';
+    box.style.transform = 'translate(-50%, 0)';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+        box.style.opacity = '0';
+        box.style.transform = 'translate(-50%, -10px)';
+    }, 2200);
+}
+
+function updateHUD() {
+    document.getElementById('ui-cash').textContent = `$${STATE.cash}`;
+    document.getElementById('ui-scrap').textContent = player.carryType === 'scrap' ? `${player.carryCount}/${player.maxCarry}` : `0/${player.maxCarry}`;
+    document.getElementById('ui-cars').textContent = `${deliveryZone.cars.length} · 판매 ${STATE.carsSoldTotal}`;
+
+    // 운반 뱃지
+    const carryBadge = document.getElementById('ui-carry-badge');
+    if (player.carryCount > 0) {
+        const names = { scrap: '고철', panel: '차체 패널', welded: '용접 차체', painted: '도장 차체' };
+        carryBadge.classList.remove('hidden');
+        document.getElementById('ui-carry-text').textContent = `${names[player.carryType]} x${player.carryCount}`;
+    } else {
+        carryBadge.classList.add('hidden');
+    }
+
+    // 방독면 게이지
+    const pct = STATE.hasMask ? Math.round((STATE.maskTimer / STATE.maskMax) * 100) : 0;
+    const statusEl = document.getElementById('ui-mask-status');
+    statusEl.textContent = STATE.hasMask ? (isPlayerOutside() ? '오염 지대' : '충전 중') : '미착용';
+    statusEl.className = STATE.hasMask ? (isPlayerOutside() ? 'text-amber-300' : 'text-emerald-300') : 'text-rose-300';
+    document.getElementById('ui-mask-pct').textContent = `${pct}% · ${Math.ceil(STATE.hasMask?STATE.maskTimer:0)}초`;
+
+    const bar = document.getElementById('ui-mask-bar');
+    bar.style.width = `${pct}%`;
+    if (pct <= 25) {
+        bar.className = 'h-full bg-gradient-to-r from-red-500 to-orange-400 transition-all duration-150';
+    } else {
+        bar.className = 'h-full bg-gradient-to-r from-emerald-400 to-lime-300 transition-all duration-150';
+    }
+
+    // 위험 비네팅
+    const vig = document.getElementById('danger-vignette');
+    if (STATE.hasMask && isPlayerOutside() && pct <= 25) {
+        vig.classList.add('vignette-pulse');
+        sfx.playWarning();
+    } else {
+        vig.classList.remove('vignette-pulse');
+        vig.style.opacity = '0';
+    }
+
+    // 1줄 미션 자동 갱신
+    let mission = '';
+    if (!STATE.hasMask) mission = '1. 벽 안 [방독면 창고]에서 방독면을 착용하세요!';
+    else if (!STATE.unlocked.press && STATE.cash < 30) mission = '2. 벽 밖에서 고철을 주워 지나가는 [고철 딜러]에게 파세요!';
+    else if (!STATE.unlocked.press) mission = '3. 건설 버튼 → 미니 프레스기 → 이동하여 설치하세요!';
+    else if (!STATE.unlocked.welder) mission = '4. 고철을 투입하고 건설 메뉴에서 차체 작업대를 설치하세요!';
+    else if (!STATE.unlocked.painter) mission = '5. 다음 공정인 [미니 도장기]($100)를 건설하세요!';
+    else if (!STATE.unlocked.assembly) mission = '6. [조립 구역 + 직원]($150)을 해금해 완성차를 만드세요!';
+    else if (STATE.wallLevel === 0) mission = '7. 완성차를 팔아 $250를 모아 [벽 확장 Lv.1]을 진행하세요!';
+    else if (STATE.wallLevel === 1) mission = '8. 공장을 키워 $500를 모아 최종 [벽 확장 Lv.2]에 도전하세요!';
+    else mission = '🏆 축하합니다! 2315년 최고의 자동차 제국을 완성했습니다!';
+    document.getElementById('ui-mission').textContent = mission;
+}
+
+// ============================================================================
+// 13. 게임 로직: 이동, 충돌, 애니메이션, 공정, 차량
+// ============================================================================
+function isPlayerOutside() {
+    return player.pos.z > STATE.wallMaxZ;
+}
+
+function animateSDWalk(entity, dt, isMoving) {
+    const ud = entity.mesh.userData;
+    if (isMoving) {
+        entity.walkPhase += dt * 13;
+        const s = Math.sin(entity.walkPhase);
+        ud.bodyGroup.position.y = Math.abs(s) * 0.14;
+        ud.bodyGroup.rotation.z = s * 0.08; // 뒤뚱거리는 모션
+        ud.leftLeg.rotation.x = s * 0.65;
+        ud.rightLeg.rotation.x = -s * 0.65;
+        ud.leftArm.rotation.x = -s * 0.55;
+        ud.rightArm.rotation.x = s * 0.55;
+    } else {
+        ud.bodyGroup.position.y *= 0.85;
+        ud.bodyGroup.rotation.z *= 0.85;
+        ud.leftLeg.rotation.x *= 0.8;
+        ud.rightLeg.rotation.x *= 0.8;
+        ud.leftArm.rotation.x *= 0.8;
+        ud.rightArm.rotation.x *= 0.8;
+    }
+}
+
+function refreshMachineOutput(m) {
+    while (m.outVisuals.children.length > 0) m.outVisuals.remove(m.outVisuals.children[0]);
+    const show = Math.min(m.outCount, 5);
+    for (let i = 0; i < show; i++) {
+        const mesh = createItemMesh(m.outputType);
+        mesh.position.y = i * 0.28;
+        m.outVisuals.add(mesh);
+    }
+}
+
+function addCompletedCar() {
+    if (deliveryZone.cars.length >= 4) return;
+    const colors = [0xef4444, 0x3b82f6, 0xf59e0b, 0x10b981];
+    const car = createMiniCarModel(colors[deliveryZone.cars.length % colors.length]);
+    const idx = deliveryZone.cars.length;
+    car.position.set((idx % 2) * 1.5 - 0.75, 0, Math.floor(idx / 2) * 1.4 - 0.6);
+    deliveryZone.visuals.add(car);
+    deliveryZone.cars.push(car);
+    spawnFloatingText(deliveryZone.pos, '🚗 완성차 출고!', '#6ee7b7');
+}
+
+let lastWarnBlock = 0;
+function updatePlayer(dt) {
+    let mx = input.x;
+    let mz = input.z;
+    if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
+    if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
+    if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+
+    const len = Math.hypot(mx, mz);
+    if (len > 0.05) {
+        if (len > 1) { mx /= len; mz /= len; }
+        const nextX = player.pos.x + mx * player.speed * dt;
+        const nextZ = player.pos.z + mz * player.speed * dt;
+
+        // 콘크리트 벽 충돌 처리
+        const hx = STATE.wallHalfX - 0.7;
+        const minZ = STATE.wallMinZ + 0.7;
+        const maxZ = STATE.wallMaxZ;
+        const inGateX = Math.abs(nextX) < STATE.gateHalfWidth - 0.45;
+
+        let allowX = nextX;
+        let allowZ = nextZ;
+
+        // 내부에 있을 때
+        if (player.pos.z <= maxZ) {
+            allowX = Math.max(-hx, Math.min(hx, allowX));
+            allowZ = Math.max(minZ, allowZ);
+            if (allowZ > maxZ - 0.5) {
+                if (!inGateX) {
+                    allowZ = maxZ - 0.5;
+                } else if (!STATE.hasMask) {
+                    // 방독면 없이 외출 차단
+                    allowZ = maxZ - 0.55;
+                    const now = performance.now();
+                    if (now - lastWarnBlock > 1500) {
+                        lastWarnBlock = now;
+                        showToast('방독면을 먼저 착용하세요!');
+                        sfx.playError();
+                    }
+                }
+            }
+        } else {
+            // 외부에 있을 때: 월드 경계 및 남쪽 벽 외곽 충돌
+            allowX = Math.max(-22, Math.min(22, allowX));
+            allowZ = Math.min(20, allowZ);
+            if (allowZ < maxZ + 0.55 && !inGateX) {
+                allowZ = maxZ + 0.55;
+            }
+        }
+
+        player.pos.set(allowX, 0, allowZ);
+        player.mesh.position.copy(player.pos);
+        player.rotY = Math.atan2(mx, mz);
+        player.mesh.rotation.y = player.rotY;
+        animateSDWalk(player, dt, true);
+    } else {
+        animateSDWalk(player, dt, false);
+    }
+
+    // 게이트 자동 열림/닫힘
+    const nearGate = Math.abs(player.pos.x) < 2.8 && Math.abs(player.pos.z - STATE.wallMaxZ) < 3.0 && STATE.hasMask;
+    gateOpenAmount += ((nearGate ? 1 : 0) - gateOpenAmount) * Math.min(1, dt * 8);
+    if (gateDoorLeft && gateDoorRight) {
+        const gw = STATE.gateHalfWidth;
+        gateDoorLeft.position.x = -gw / 2 - gateOpenAmount * (gw - 0.2);
+        gateDoorRight.position.x = gw / 2 + gateOpenAmount * (gw - 0.2);
+    }
+
+    // 방독면 창고 상호작용
+    if (!STATE.hasMask && player.pos.distanceTo(maskDepot.position) < 2.3) {
+        STATE.hasMask = true;
+        STATE.maskTimer = STATE.maskMax;
+        player.mesh.userData.gasMask.visible = true;
+        sfx.playBuild();
+        spawnFloatingText(player.pos, '😷 방독면 착용!', '#6ee7b7');
+        showToast('방독면 착용 완료! 밖으로 나가 고철을 모으세요.', 'bg-teal-600/95 border-teal-300');
+    }
+
+    // 방독면 타이머 관리
+    if (STATE.hasMask) {
+        if (isPlayerOutside()) {
+            STATE.maskTimer -= dt;
+            if (STATE.maskTimer <= 0) {
+                // 강제 귀환
+                STATE.maskTimer = STATE.maskMax * 0.5;
+                route=[];
+                player.pos.set(0, 0, 1.5);
+                player.mesh.position.copy(player.pos);
+                if (player.carryType === 'scrap' && player.carryCount > 0) {
+                    player.carryCount = Math.floor(player.carryCount / 2);
+                    if (player.carryCount === 0) player.carryType = null;
+                    updateCarryVisuals(player);
+                }
+                sfx.playError();
+                showToast('콜록! 방독면 수명 종료! 공장으로 긴급 귀환했습니다.');
+            }
+        } else {
+            STATE.maskTimer = Math.min(STATE.maskMax, STATE.maskTimer + dt * 12);
+        }
+    }
+
+    // 고철 줍기
+    scrapPiles.forEach(p => {
+        if (!p.active) {
+            p.respawnTimer -= dt;
+            if (p.respawnTimer <= 0) {
+                p.active = true;
+                p.mesh.visible = true;
+            }
+            return;
+        }
+        if (player.pos.distanceTo(p.mesh.position) < 1.6) {
+            if ((player.carryType === null || player.carryType === 'scrap') && player.carryCount < player.maxCarry) {
+                p.active = false;
+                p.mesh.visible = false;
+                p.respawnTimer = 8 + Math.random() * 5;
+                player.carryType = 'scrap';
+                player.carryCount++;
+                updateCarryVisuals(player);
+                sfx.playPickup();
+                spawnFloatingText(p.mesh.position, '+1 고철', '#e2e8f0');
+            }
+        }
+    });
+
+    // 건설/확장 패드 상호작용
+    pads.forEach(pad => {
+        if (pad.done || !pad.group.visible || buildChoice) return;
+        const dist = player.pos.distanceTo(pad.pos);
+        if (dist < 1.5 && STATE.cash >= pad.cost && (pad.id!=="build_welder" || STATE.unlocked.press) && (pad.id!=="build_painter" || STATE.unlocked.welder) && (pad.id!=="build_assembly" || STATE.unlocked.painter)) {
+            pad.progress += dt * 1.4;
+            pad.fill.scale.set(Math.min(1, pad.progress), Math.min(1, pad.progress), 1);
+            if (pad.progress >= 1) {
+                STATE.cash -= pad.cost;
+                pad.done = true;
+                pad.group.visible = false;
+                pad.onTrigger();
+            }
+        } else {
+            pad.progress = Math.max(0, pad.progress - dt * 2);
+            const s = Math.max(0.01, pad.progress);
+            pad.fill.scale.set(s, s, 1);
+        }
+    });
+
+    // 공정 기계 상호작용 (주인공이 직접 투입/수거 가능)
+    Object.values(machines).forEach(m => {
+        if (!STATE.unlocked[m.id]) return;
+        const dist = player.pos.distanceTo(m.pos);
+        if (dist < (m.tier===2?3.3:2.2) && !buildChoice) {
+            // 투입
+            if (player.carryType === m.inputType && player.carryCount > 0) {
+                m.inCount += player.carryCount;
+                player.carryCount = 0;
+                player.carryType = null;
+                updateCarryVisuals(player);
+                sfx.playPickup();
+                spawnFloatingText(m.pos, '투입 완료!', '#fde047');
+            }
+            // 수거 (조립 구역 제외)
+            else if (m.outputType !== 'car' && m.outCount > 0 && (player.carryType === null || player.carryType === m.outputType) && player.carryCount < player.maxCarry) {
+                const take = Math.min(m.outCount, player.maxCarry - player.carryCount);
+                m.outCount -= take;
+                player.carryType = m.outputType;
+                player.carryCount += take;
+                updateCarryVisuals(player);
+                refreshMachineOutput(m);
+                sfx.playPickup();
+            }
+        }
+    });
+}
+
+function updateMachines(dt) {
+    Object.values(machines).forEach(m => {
+        if (!STATE.unlocked[m.id] || !m.mesh) return;
+        if (m.inCount > 0 && (m.outputType === 'car' ? deliveryZone.cars.length < 4 : m.outCount < 5)) {
+            m.progress += dt * STATE.speedLevel;
+            // 기계 가동 탄성 애니메이션
+            const bounce = Math.abs(Math.sin(performance.now() * 0.014));
+            m.mesh.scale.set(1 + bounce * 0.06, 1 - bounce * 0.06, 1 + bounce * 0.06);
+
+            if (m.id === 'welder' && Math.random() < 0.18) {
+                spawnBurst(new THREE.Vector3(m.pos.x + 0.5, 1.3, m.pos.z), 0xfef08a, 2, 2.2);
+            } else if (m.id === 'painter' && Math.random() < 0.14) {
+                spawnBurst(new THREE.Vector3(m.pos.x, 1.6, m.pos.z), 0xf43f5e, 2, 1.6);
+            }
+
+            if (m.progress >= m.processTime) {
+                m.progress = 0;
+                m.inCount--;
+                if (m.id === 'press') sfx.playPress();
+                if (m.outputType === 'car') {
+                    addCompletedCar();
+                } else {
+                    m.outCount++;
+                    refreshMachineOutput(m);
+                }
+            }
+        } else {
+            m.mesh.scale.lerp(new THREE.Vector3(1, 1, 1), dt * 8);
+        }
+    });
+}
+
+function updateVehicles(dt) {
+    // 1. 고철 딜러 차량
+    const distToDealer = player.pos.distanceTo(dealer.mesh.position);
+    if (distToDealer < 3.6 && player.carryType === 'scrap' && player.carryCount > 0) {
+        dealer.paused = true;
+        const earned = player.carryCount * 12;
+        STATE.cash += earned;
+        player.carryCount = 0;
+        player.carryType = null;
+        updateCarryVisuals(player);
+        sfx.playCash();
+        spawnFloatingText(dealer.mesh.position, `+$${earned}`, '#fde047');
+    } else if (distToDealer > 4.2) {
+        dealer.paused = false;
+    }
+
+    if (!dealer.paused) {
+        dealer.x += dealer.dir * dealer.speed * dt;
+        if (dealer.x > 25) dealer.dir = -1;
+        if (dealer.x < -25) dealer.dir = 1;
+        dealer.mesh.position.x = dealer.x;
+        dealer.mesh.rotation.y = dealer.dir === 1 ? 0 : Math.PI;
+    }
+
+    // 2. 옆동네 완성차 수송 트럭
+    if (transportTruck.state === 'away') {
+        if (deliveryZone.cars.length > 0) {
+            transportTruck.timer -= dt;
+            if (transportTruck.timer <= 0) transportTruck.state = 'arriving';
+        }
+    } else if (transportTruck.state === 'arriving') {
+        transportTruck.x -= 9 * dt;
+        transportTruck.mesh.position.x = transportTruck.x;
+        if (transportTruck.x <= 6.2) {
+            transportTruck.x = 6.2;
+            transportTruck.state = 'loading';
+            transportTruck.timer = 1.2;
+        }
+    } else if (transportTruck.state === 'loading') {
+        transportTruck.timer -= dt;
+        if (transportTruck.timer <= 0) {
+            const count = deliveryZone.cars.length;
+            if (count > 0) {
+                const earned = count * 120;
+                STATE.cash += earned;
+                STATE.carsSoldTotal += count;
+                deliveryZone.cars = [];
+                while (deliveryZone.visuals.children.length > 0) deliveryZone.visuals.remove(deliveryZone.visuals.children[0]);
+                sfx.playCash();
+                spawnFloatingText(transportTruck.mesh.position, `🚗 +$${earned}!`, '#34d399');
+            }
+            transportTruck.state = 'leaving';
+        }
+    } else if (transportTruck.state === 'leaving') {
+        transportTruck.x -= 10 * dt;
+        transportTruck.mesh.position.x = transportTruck.x;
+        if (transportTruck.x < -28) {
+            transportTruck.x = 28;
+            transportTruck.mesh.position.x = 28;
+            transportTruck.state = 'away';
+            transportTruck.timer = 4;
+        }
+    }
+}
+
+function updateParticles(dt) {
+    for (let i = fxParticles.length - 1; i >= 0; i--) {
+        const p = fxParticles[i];
+        p.life -= dt;
+        p.mesh.position.addScaledVector(p.vel, dt);
+        p.vel.y -= 6 * dt;
+        p.mesh.scale.setScalar(Math.max(0.01, p.life * 2));
+        if (p.life <= 0) {
+            scene.remove(p.mesh);
+            fxParticles.splice(i, 1);
+        }
+    }
+    // 오염 먼지 천천히 이동
+    dustParticles.rotation.y += dt * 0.03;
+}
+
+// ============================================================================
+// 14. 반응형 리사이즈 & 메인 애니메이션 루프
+// ============================================================================
+function handleResize() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false);
+}
+window.addEventListener('resize', handleResize);
+
+let lastTime = 0;
+function gameLoop(time) {
+    requestAnimationFrame(gameLoop);
+    const dt = Math.min((time - lastTime) / 1000, 0.05) || 0.016;
+    lastTime = time;
+
+    updatePlayer(dt);
+    updateWorkers(dt);
+    updateConstruction(dt);
+    updateMachines(dt);
+    automationTick(dt);
+    updateVehicles(dt);
+    updateParticles(dt);
+    updateHUD();
+
+    // 카메라 부드럽게 추적
+    const desiredCamPos = player.pos.clone().add(cameraOffset);
+    camera.position.lerp(desiredCamPos, Math.min(1, dt * 5));
+    camera.lookAt(player.pos.x, 0.5, player.pos.z + 1.0);
+
+    renderer.render(scene, camera);
+}
+
+// Extension: optional automation, coastal scenery, Blender GLB import.
+let automation=false, autoClock=0, trees=0;
+function sceneryBox(w,h,d,x,y,z,color){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,roughness:.8}));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;}
+// Ruined industrial district, deliberately no coastal or city expansion assets.
+let seed=2315;function rnd(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}
+for(let i=0;i<16;i++){const x=(i%2?1:-1)*(20+rnd()*10),z=-22+rnd()*43;const h=2+rnd()*5;sceneryBox(4+rnd()*3,h,4,x,h/2,z,0x777b68);sceneryBox(5,.25,4.5,x,h,z,0x555b4b);for(let j=0;j<3;j++)sceneryBox(.6,.65,.05,x-1.2+j*1.2,h*.65,z+2.02,0x333b35);}
+for(let i=0;i<35;i++){let x=(rnd()-.5)*48,z=7+rnd()*13;if(Math.abs(z-13.5)<2.4||Math.abs(x)<2.5)continue;const m=sceneryBox(.3+rnd()*.7,.12+rnd()*.4,.4+rnd()*.8,x,.2,z, [0x83725a,0x696d60,0x94634b][i%3]);m.rotation.y=rnd()*6.28;}
+for(let i=0;i<20;i++)sceneryBox(1.3,.025,.12,-29+i*3,.045,13.5,0xc1b78b);
+for(let i=0;i<5;i++){let x=-19+i*9,z=18.5;let wreck=createMiniCarModel(0x81664b);wreck.position.set(x,0,z);wreck.rotation.y=rnd()*6;wreck.scale.setScalar(1.7);scene.add(wreck);}
+// Visible hazard stripes at the gate.
+for(let i=0;i<10;i++)sceneryBox(.35,.035,.65,-1.8+i*.4,.065,STATE.wallMaxZ+.35,i%2?0x333b37:0xd3a943);
+function plantTree(){if(STATE.cash<15)return showToast('자금 부족');STATE.cash-=15;trees++;let x=player.pos.x+1.6,z=player.pos.z;sceneryBox(.25,1.4,.25,x,.7,z,0x795437);let m=new THREE.Mesh(new THREE.SphereGeometry(.85,10,8),new THREE.MeshStandardMaterial({color:0x4a8650}));m.position.set(x,1.65,z);scene.add(m);dustParticles.material.opacity=Math.max(.12,.55-trees*.035);showToast('나무 심기 완료 · 먼지 감소');}
+document.getElementById('zoom-in').onclick=()=>{cameraOffset.multiplyScalar(.84);if(cameraOffset.length()<12)cameraOffset.setLength(12)};
+document.getElementById('zoom-out').onclick=()=>{cameraOffset.multiplyScalar(1.19);if(cameraOffset.length()>75)cameraOffset.setLength(75)};
+document.getElementById('plant').onclick=plantTree;
+document.getElementById('auto').onclick=()=>{if(automation)return;if(!STATE.unlocked.assembly)return showToast("조립 구역을 먼저 건설하세요");if(STATE.cash<100)return showToast('자금 부족');STATE.cash-=100;automation=true;document.getElementById('auto').textContent='자동 생산 ON';showToast('자동 공급 및 공정 연결 활성화');};
+document.getElementById('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>showToast('전체화면 미지원'));};
+document.getElementById('model').onclick=()=>document.getElementById('glb').click();
+document.getElementById('glb').onchange=e=>{const f=e.target.files[0];if(!f)return;if(!THREE.GLTFLoader)return showToast('GLB 로더 연결 실패');const u=URL.createObjectURL(f);new THREE.GLTFLoader().load(u,g=>{const model=g.scene;const b=new THREE.Box3().setFromObject(model),sz=b.getSize(new THREE.Vector3()),center=b.getCenter(new THREE.Vector3());const k=3/Math.max(sz.x,sz.y,sz.z,.01);model.scale.setScalar(k);model.position.set(player.pos.x+3-center.x*k,-b.min.y*k,player.pos.z-center.z*k);scene.add(model);URL.revokeObjectURL(u);showToast('Blender GLB 배치 완료');},undefined,()=>{URL.revokeObjectURL(u);showToast('GLB 파일 로드 실패')});};
+function automationTick(dt){if(!automation)return;autoClock+=dt;if(autoClock<2.5)return;autoClock=0;const m=machines.press;if(STATE.unlocked.press&&m.inCount<10)m.inCount++;}
+// Tap a ground point; route through the gate if crossing the wall.
+let route=[];const ray=new THREE.Raycaster(),ground=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+canvas.addEventListener('pointerdown',e=>{if(buildChoice){return;} const r=canvas.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);const p=new THREE.Vector3();if(!ray.ray.intersectPlane(ground,p))return;const g=STATE.wallMaxZ,inside=player.pos.z<=g,goalInside=p.z<=g;p.x=THREE.MathUtils.clamp(p.x,goalInside?-STATE.wallHalfX+.8:-21,goalInside?STATE.wallHalfX-.8:21);p.z=THREE.MathUtils.clamp(p.z,STATE.wallMinZ+.8,19.5);route=[];if(inside!==goalInside){route.push(new THREE.Vector3(0,0,g+(inside?-1:1)),new THREE.Vector3(0,0,g+(inside?1:-1)));}route.push(p);});
+function driveRoute(){if(Math.hypot(input.x,input.z)>.05||Object.values(keys).some(Boolean)){route=[];return;}if(!route.length)return;let p=route[0],dx=p.x-player.pos.x,dz=p.z-player.pos.z,d=Math.hypot(dx,dz);if(d<.4){route.shift();return;}input.x=dx/d;input.z=dz/d;}
+const oldUpdatePlayer=updatePlayer;updatePlayer=function(dt){const manual=Math.hypot(input.x,input.z)>.05;driveRoute();oldUpdatePlayer(dt);if(!manual){input.x=0;input.z=0;}};
+window.addEventListener("error",()=>{const e=document.getElementById("load-error");if(e&&e.style.display!=="none")e.textContent="3D 엔진을 시작할 수 없습니다. 인터넷 연결 및 WebGL 지원 브라우저를 확인하세요.";});
+// v0.2: free-placement construction and industrial upgrades.
+const sequence=['press','welder','painter','assembly'];
+const stageNames=['프레스','차체','도장','의장'];
+const stageNotes=['고철 → 성형 패널','패널 → 용접 차체','차체 → 도장 차체','도장 차체 → 완성차'];
+const factoryCosts=[350,500,650,800];
+let buildChoice=null,buildAngle=0,preview=null,previewValid=false,productionOpen=false,links=[],linkSignature='',lineClock=0;
+const ui=id=>document.getElementById(id);
+function material(c,metal=.15,rough=.65){return new THREE.MeshStandardMaterial({color:c,metalness:metal,roughness:rough});}
+const steel=material(0x657884,.65,.4),darkSteel=material(0x303f46,.5,.5),yellow=material(0xe9ad3f,.25,.48),glass=material(0x658c9d,.45,.22),concrete=material(0xa4a8a2,0,.88),lightMat=new THREE.MeshStandardMaterial({color:0xffe6a1,emissive:0xffb34a,emissiveIntensity:.6});
+function detailBox(g,w,h,d,x,y,z,mat){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;g.add(m);return m;}
+function tube(g,r,h,x,y,z,mat,rot=0){let m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,12),mat);m.position.set(x,y,z);m.rotation.z=rot;m.castShadow=true;g.add(m);return m;}
+const originalMachineModel=createMachineModel;
+createMachineModel=function(type){const g=originalMachineModel(type);detailBox(g,2.75,.12,2.35,0,.08,0,darkSteel);for(let i=0;i<6;i++)detailBox(g,.18,.04,.22,-1.1+i*.43,.17,1.05,i%2?yellow:darkSteel);detailBox(g,.42,.95,.4,1.02,.75,-.52,steel);detailBox(g,.29,.22,.05,1.02,.99,-.29,glass);for(let i=0;i<3;i++)detailBox(g,.09,.08,.06,.9+i*.1,.77,-.29,i===0?lightMat:darkSteel);tube(g,.06,1.3,-1.08,.78,-.75,steel);for(let i=0;i<4;i++)detailBox(g,.12,.15,.12,i%2?1.15:-1.15,.19,i<2?.8:-.8,steel);if(type==='assembly'){let car=createMiniCarModel(0x9aa8ae);car.scale.setScalar(.8);car.position.y=.59;g.add(car);for(let j of [-1,1])detailBox(g,.4,.65,1.4,j*1.1,.7,0,steel);}return g;};
+function factoryModel(id){const g=new THREE.Group();let col=[0xc7a35d,0x7297a9,0xb87c62,0x71998a][sequence.indexOf(id)],facade=material(col,.15,.7);detailBox(g,5.8,.22,5.3,0,.11,0,concrete);detailBox(g,5.4,2.65,4.8,0,1.55,0,facade);detailBox(g,5.65,.18,5.04,0,2.96,0,darkSteel);for(let j=0;j<9;j++)detailBox(g,.09,.11,4.9,-2.45+j*.61,3.1,0,steel);for(let j=0;j<3;j++){detailBox(g,1.22,.55,.06,-1.55+j*1.55,2.12,2.43,glass);detailBox(g,1.27,.065,.09,-1.55+j*1.55,2.12,2.47,steel);}detailBox(g,2.2,1.5,.08,0,.98,2.45,darkSteel);for(let j=0;j<7;j++)detailBox(g,2.12,.035,.08,0,.37+j*.19,2.5,steel);detailBox(g,2.6,.13,.8,0,1.83,2.72,yellow);for(let x of [-2.05,2.05]){detailBox(g,.18,2.65,.18,x,1.55,2.48,steel);detailBox(g,.32,.14,.3,x,2.65,2.61,lightMat);}for(let x of [-1.65,1.55]){detailBox(g,.95,.36,.85,x,3.22,-.85,steel);for(let j=0;j<5;j++)detailBox(g,.12,.06,.75,x-.36+j*.18,3.43,-.85,darkSteel);}tube(g,.22,1.5,2.05,3.7,-1.65,steel);tube(g,.30,.12,2.05,4.48,-1.65,darkSteel);let lbl=createTextSprite(stageNames[sequence.indexOf(id)]+' 공장','rgba(23,40,50,.95)','#f9e5b1');lbl.position.set(0,3.9,.3);g.add(lbl);return g;}
+function footprint(m){return m.tier===2?2.85:1.45;}
+function candidate(){let dist=buildChoice?.kind==='factory'?4.2:2.5;return new THREE.Vector3(Math.round((player.pos.x+Math.sin(player.rotY)*dist)*2)/2,0,Math.round((player.pos.z+Math.cos(player.rotY)*dist)*2)/2);}
+function validPlace(p,choice){let r=choice.kind==='factory'?2.9:1.45;if(Math.abs(p.x)+r>STATE.wallHalfX-.45||p.z-r<STATE.wallMinZ+.45||p.z+r>STATE.wallMaxZ-.6)return false;if(Math.abs(p.x)<r+1.5&&p.z+r>STATE.wallMaxZ-2.1)return false;for(let o of [maskDepot.position,deliveryZone.pos])if(Math.abs(p.x-o.x)<r+1.6&&Math.abs(p.z-o.z)<r+1.6)return false;for(let m of Object.values(machines)){if(!STATE.unlocked[m.id]||m.id===choice.id)continue;let d=r+footprint(m)+.35;if(Math.abs(p.x-m.pos.x)<d&&Math.abs(p.z-m.pos.z)<d)return false;}return true;}
+function menuButton(title,sub,disabled,fn){let b=document.createElement('button');b.disabled=disabled;b.textContent=title;let sm=document.createElement('small');sm.textContent=sub;b.append(sm);b.onclick=fn;ui('build-list').append(b);}
+function renderBuild(){ui('build-list').replaceChildren();sequence.forEach((id,i)=>{let m=machines[id],built=STATE.unlocked[id],locked=i>0&&!STATE.unlocked[sequence[i-1]];if(!built)menuButton('0'+(i+1)+'  '+m.name+' · $'+m.cost,stageNotes[i],locked,()=>selectBuild(id,'tool',m.cost));else if(m.tier!==2)menuButton(stageNames[i]+' 공장 · $'+factoryCosts[i],STATE.wallLevel<1?'1차 부지 확장 필요':'기존 작업대를 대형 공장으로 교체',STATE.wallLevel<1,()=>selectBuild(id,'factory',factoryCosts[i]));else menuButton(stageNames[i]+' 공장 · '+(m.staff?'작업자 '+m.staff+'명':'직원 고용 $100'),m.staff?'가동 중 · 생산량 증대':'고용 후 자동 가동',!!m.staff,()=>{if(STATE.cash<100)return showToast('자금 부족');STATE.cash-=100;m.staff=1;spawnWorker(m.pos.clone().add(new THREE.Vector3(0,0,3.4)),0x4397b8);renderBuild();});});if(STATE.unlocked.assembly&&!automation)menuButton('원자재 자동 공급 · $100','프레스에 자동으로 고철 공급',false,()=>{ui('auto').click();renderBuild();});if(STATE.unlocked.assembly&&STATE.wallLevel<2)menuButton('방벽 확장 Lv.'+(STATE.wallLevel+1)+' · $'+(STATE.wallLevel?500:250),'산업용 토지 확장',false,()=>{let cost=STATE.wallLevel?500:250;if(STATE.cash<cost)return showToast('자금 부족');STATE.cash-=cost;let pad=STATE.wallLevel?expandPad2:expandPad1;pad.done=true;pad.group.visible=false;expandWall(STATE.wallLevel+1);renderBuild();});}
+function selectBuild(id,kind,cost){if(STATE.cash<cost)return showToast('자금 부족');ui('build-menu').hidden=true;buildChoice={id,kind,cost};buildAngle=0;route=[];preview=kind==='factory'?factoryModel(id):createMachineModel(id);preview.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.5;o.castShadow=false;}else if(o.isSprite)o.visible=false;});scene.add(preview);ui('placement').hidden=false;}
+function clearBuild(){if(preview)scene.remove(preview);preview=null;buildChoice=null;ui('placement').hidden=true;}
+ui('build-open').onclick=()=>{if(buildChoice){clearBuild();}ui('build-menu').hidden=!ui('build-menu').hidden;if(!ui('build-menu').hidden)renderBuild();};ui('close-build').onclick=()=>ui('build-menu').hidden=true;ui('cancel-build').onclick=clearBuild;ui('rotate-build').onclick=()=>{buildAngle+=Math.PI/2;};
+ui('confirm-build').onclick=()=>{if(!buildChoice)return;let c=buildChoice,p=candidate();if(!validPlace(p,c)||STATE.cash<c.cost)return showToast('설치할 공간 또는 자금이 부족합니다.');let m=machines[c.id];STATE.cash-=c.cost;if(c.kind==='tool'){m.pos.copy(p);m.tier=1;buildMachine(m);m.mesh.rotation.y=buildAngle;}else{scene.remove(m.mesh);m.pos.copy(p);m.tier=2;m.staff=0;m.mesh=factoryModel(m.id);m.mesh.position.copy(p);m.mesh.rotation.y=buildAngle;scene.add(m.mesh);m.outVisuals.position.set(p.x,.5,p.z+2.7);m.processTime*=.55;showToast(stageNames[sequence.indexOf(m.id)]+' 공장 완공! 직원을 고용하세요.');}clearBuild();linkSignature='';};
+ui('work').onclick=()=>{productionOpen=!productionOpen;ui('production-info').hidden=!productionOpen;};
+function rebuildLinks(){links.forEach(l=>scene.remove(l.group));links=[];for(let i=0;i<3;i++){let a=machines[sequence[i]],b=machines[sequence[i+1]];if(a.tier!==2||b.tier!==2)continue;let d=a.pos.distanceTo(b.pos);if(d>13||d<5.9)continue;let g=new THREE.Group();let dx=b.pos.x-a.pos.x,dz=b.pos.z-a.pos.z;g.position.copy(a.pos).lerp(b.pos,.5);g.rotation.y=Math.atan2(dx,dz);let length=d-5.5;detailBox(g,.85,.2,length,0,.55,0,darkSteel);for(let k=0;k<length/.3;k++)detailBox(g,.78,.07,.13,0,.7,-length/2+k*.3,steel);for(let x of [-.47,.47])detailBox(g,.07,.25,length,x,.72,0,yellow);scene.add(g);links.push({a,b,group:g});}}
+function updateConstruction(dt){if(buildChoice&&preview){let p=candidate();preview.position.copy(p);preview.rotation.y=buildAngle;previewValid=validPlace(p,buildChoice)&&STATE.cash>=buildChoice.cost;preview.traverse(o=>{if(o.isMesh)o.material.opacity=previewValid?.62:.23;});ui('place-info').textContent=(previewValid?'설치 가능':'설치 불가 — 빈 부지로 이동')+' · $'+buildChoice.cost;ui('confirm-build').disabled=!previewValid;}let sig=sequence.map(id=>{let m=machines[id];return [m.tier,m.pos.x,m.pos.z].join(',')}).join('|');if(sig!==linkSignature){linkSignature=sig;rebuildLinks();}lineClock+=dt;if(lineClock>=1){lineClock=0;for(let l of links){if(l.a.staff&&l.b.staff&&l.a.outCount>0&&l.b.inCount<15){l.a.outCount--;l.b.inCount++;refreshMachineOutput(l.a);}}if(productionOpen)ui('production-info').innerHTML='<b>자동차 제조 현황</b><br>'+sequence.map((id,i)=>{let m=machines[id];return stageNames[i]+' · '+(!STATE.unlocked[id]?'미설치':m.tier===2&&!m.staff?'직원 필요':'투입 '+m.inCount+' / 산출 '+m.outCount);}).join('<br>')+'<br>연결 컨베이어 '+links.length+'개';}}
+// Factory structures require an assigned employee before processing.
+const oldMachinesTick=updateMachines;updateMachines=function(dt){let paused=[];for(let m of Object.values(machines)){if(m.tier===2&&!m.staff&&STATE.unlocked[m.id]){paused.push(m);STATE.unlocked[m.id]=false;}}oldMachinesTick(dt);paused.forEach(m=>STATE.unlocked[m.id]=true);};
+// Added industrial surface details, ground panels and wall reinforcement.
+for(let x=-7;x<=7;x+=2){for(let z=-7;z<=3;z+=2){sceneryBox(1.96,.008,1.96,x,.037,z,0xbfc2b9);}}
+for(let x=-8;x<=8;x+=2){if(Math.abs(x)<2.4)continue;sceneryBox(.24,2.85,.45,x,1.43,5.5,0x666f72);}
+for(let i=0;i<16;i++){let x=(i%2?1:-1)*(12+(i%4)*2.3),z=8+Math.floor(i/4)*3.8;if(Math.abs(z-13.5)<2.4)continue;let g=new THREE.Group();g.position.set(x,0,z);for(let j=0;j<3;j++){let m=tube(g,.25,.5,j*.42,.25,(j%2)*.3,steel,Math.PI/2);m.rotation.y=i*.4;}detailBox(g,1.1,.1,.8,.25,.15,0,concrete);scene.add(g);}
+window.onload = function () {
+    document.getElementById('load-error').style.display='none';
+    handleResize();
+    camera.position.copy(player.pos).add(cameraOffset);
+    camera.lookAt(player.pos.x,0.5,player.pos.z+1);
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
